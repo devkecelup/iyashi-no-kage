@@ -21,9 +21,20 @@ const MAX_SENDER = 60;
 // Cloudflare Turnstile — diverifikasi di server, jadi token palsu/absent ditolak.
 // Kalau TURNSTILE_SECRET_KEY kosong, verifikasi dilewati (mode dev).
 const TURNSTILE_SECRET = process.env.TURNSTILE_SECRET_KEY;
+// Kalau widget aktif di client (site key diset) tapi secret tidak ada,
+// JANGAN diam-diam melewati verifikasi — tolak supaya form tidak terbuka.
+const SITE_KEY_CONFIGURED = Boolean(process.env.VITE_TURNSTILE_SITE_KEY);
 
 async function verifyTurnstile(token, ip) {
-  if (!TURNSTILE_SECRET) return { ok: true, skipped: true };
+  if (!TURNSTILE_SECRET) {
+    if (SITE_KEY_CONFIGURED) {
+      console.error(
+        '[fanart] TURNSTILE_SECRET_KEY belum diset — verifikasi ditolak (fail-closed).',
+      );
+      return { ok: false, reason: 'secret-missing' };
+    }
+    return { ok: true, skipped: true };
+  }
   if (!token) return { ok: false, reason: 'missing-token' };
   try {
     const form = new URLSearchParams();
@@ -179,7 +190,7 @@ export default async function handler(req, res) {
   // Verifikasi Turnstile dulu (sebelum proses gambar yang mahal).
   const turnstileToken = String(fields['cf-turnstile-response'] ?? '').trim();
   const captcha = await verifyTurnstile(turnstileToken, base.ip);
-  if (TURNSTILE_SECRET && !captcha.ok) {
+  if (!captcha.ok) {
     await log(admin, 'warn', 'captcha', `Turnstile gagal: ${captcha.reason || 'invalid'}`, base);
     send(res, 403, { error: 'Verifikasi keamanan gagal. Muat ulang halaman lalu coba lagi.' });
     return;
