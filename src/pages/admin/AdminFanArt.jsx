@@ -26,6 +26,8 @@ export default function AdminFanArt() {
   const [logs, setLogs] = useState([]);
   const [showLogs, setShowLogs] = useState(false);
   const [cropShape, setCropShape] = useState('square');
+  const [dragId, setDragId] = useState(null);
+  const [overId, setOverId] = useState(null);
 
   async function load() {
     setLoading(true);
@@ -106,6 +108,23 @@ export default function AdminFanArt() {
     );
     const failed = results.find((r) => r && r.error);
     if (failed) setMessage(`Gagal mengubah urutan: ${failed.error.message}`);
+    load();
+  }
+
+  async function reorder(fromId, toId) {
+    const list = [...visibleItems];
+    const from = list.findIndex((it) => it.id === fromId);
+    const to = list.findIndex((it) => it.id === toId);
+    if (from < 0 || to < 0 || from === to) return;
+
+    const [moved] = list.splice(from, 1);
+    list.splice(to, 0, moved);
+
+    const results = await Promise.all(
+      list.map((it, idx) => supabase.from('fanart').update({ sort_order: idx }).eq('id', it.id)),
+    );
+    const failed = results.find((r) => r && r.error);
+    if (failed) setMessage(`Gagal menyimpan urutan: ${failed.error.message}`);
     load();
   }
 
@@ -202,8 +221,9 @@ export default function AdminFanArt() {
       </div>
 
       <p className="admin-note">
-        Gunakan tombol ↑ / ↓ untuk mengatur urutan tampil di galeri (mana di atas,
-        mana di bawah). Atur di tab <strong>Approved</strong> atau <strong>Semua</strong>.
+        <strong>Tarik</strong> kartu untuk mengubah urutan (atau pakai tombol ↑ / ↓).
+        Urutan teratas tampil paling atas di galeri. Atur di tab{' '}
+        <strong>Approved</strong> atau <strong>Semua</strong>.
       </p>
 
       {loading ? (
@@ -213,8 +233,48 @@ export default function AdminFanArt() {
       ) : (
         <ul className="admin-list">
           {visibleItems.map((item, index) => (
-            <li key={item.id} className="admin-item">
-              <img src={item.image_url} alt={item.title} className="admin-thumb" />
+            <li
+              key={item.id}
+              className={`admin-item ${dragId === item.id ? 'is-dragging' : ''} ${
+                overId === item.id && dragId && dragId !== item.id ? 'is-drop-target' : ''
+              }`}
+              draggable
+              onDragStart={(e) => {
+                setDragId(item.id);
+                e.dataTransfer.effectAllowed = 'move';
+                try {
+                  e.dataTransfer.setData('text/plain', item.id);
+                } catch {
+                  /* sebagian browser membatasi setData */
+                }
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (overId !== item.id) setOverId(item.id);
+              }}
+              onDragLeave={() => {
+                if (overId === item.id) setOverId(null);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (dragId && dragId !== item.id) reorder(dragId, item.id);
+                setDragId(null);
+                setOverId(null);
+              }}
+              onDragEnd={() => {
+                setDragId(null);
+                setOverId(null);
+              }}
+            >
+              <span className="admin-drag-handle" title="Tarik untuk ubah urutan" aria-hidden="true">
+                ⠿
+              </span>
+              <img
+                src={item.image_url}
+                alt={item.title}
+                className="admin-thumb"
+                draggable={false}
+              />
               <div className="admin-item-body">
                 <p className="admin-item-title">{item.title}</p>
                 <p className="admin-item-sub">
