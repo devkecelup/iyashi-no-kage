@@ -1178,6 +1178,17 @@ img {
   transform: none;
 }
 
+.admin-btn-order {
+  min-width: 36px;
+  padding: 8px 10px;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.admin-btn-order:disabled {
+  opacity: 0.3;
+}
+
 .admin-editor {
   margin-top: 18px;
   padding: 18px;

@@ -54,6 +54,26 @@ export default async function handler(req, res) {
 
   const message = `keepalive ok (${Array.isArray(data) ? data.length : 0} row, ${ms} ms)`;
   console.info(`[keepalive] ${message}`);
+
+  // Auto-hapus log kiriman yang lebih tua dari 24 jam (cron ini jalan tiap hari).
+  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { error: purgeError, count: purged } = await admin
+    .from('fanart_logs')
+    .delete({ count: 'exact' })
+    .lt('created_at', cutoff);
+  if (purgeError) {
+    console.error('[keepalive] gagal purge log:', purgeError.message);
+  } else {
+    console.info(`[keepalive] purge log >24 jam: ${purged ?? 0} baris`);
+  }
+
   res.statusCode = 200;
-  res.end(JSON.stringify({ ok: true, ms, at: new Date().toISOString() }));
+  res.end(
+    JSON.stringify({
+      ok: true,
+      ms,
+      purgedLogs: purgeError ? null : purged ?? 0,
+      at: new Date().toISOString(),
+    }),
+  );
 }

@@ -29,10 +29,20 @@ export default function AdminFanArt() {
 
   async function load() {
     setLoading(true);
-    const { data } = await supabase
+    let { data, error } = await supabase
       .from('fanart')
       .select('*')
+      .order('sort_order', { ascending: true })
       .order('created_at', { ascending: false });
+
+    // Kolom sort_order belum ada (migrasi belum dijalankan) → fallback.
+    if (error) {
+      ({ data } = await supabase
+        .from('fanart')
+        .select('*')
+        .order('created_at', { ascending: false }));
+    }
+
     setItems(data || []);
     setLoading(false);
   }
@@ -79,6 +89,23 @@ export default function AdminFanArt() {
       title: item?.title,
       sender: item?.sender,
     });
+    load();
+  }
+
+  async function move(id, dir) {
+    const list = [...visibleItems];
+    const i = list.findIndex((it) => it.id === id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length) return;
+
+    [list[i], list[j]] = [list[j], list[i]];
+
+    // Tulis ulang sort_order sesuai posisi (0..n) supaya nilainya unik & pasti.
+    const results = await Promise.all(
+      list.map((it, idx) => supabase.from('fanart').update({ sort_order: idx }).eq('id', it.id)),
+    );
+    const failed = results.find((r) => r && r.error);
+    if (failed) setMessage(`Gagal mengubah urutan: ${failed.error.message}`);
     load();
   }
 
@@ -174,13 +201,18 @@ export default function AdminFanArt() {
         ))}
       </div>
 
+      <p className="admin-note">
+        Gunakan tombol ↑ / ↓ untuk mengatur urutan tampil di galeri (mana di atas,
+        mana di bawah). Atur di tab <strong>Approved</strong> atau <strong>Semua</strong>.
+      </p>
+
       {loading ? (
         <p className="admin-note">Memuat…</p>
       ) : visibleItems.length === 0 ? (
         <p className="admin-note">Tidak ada item di kategori ini.</p>
       ) : (
         <ul className="admin-list">
-          {visibleItems.map((item) => (
+          {visibleItems.map((item, index) => (
             <li key={item.id} className="admin-item">
               <img src={item.image_url} alt={item.title} className="admin-thumb" />
               <div className="admin-item-body">
@@ -190,6 +222,26 @@ export default function AdminFanArt() {
                 </p>
               </div>
               <div className="admin-item-actions">
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-order"
+                  disabled={index === 0}
+                  onClick={() => move(item.id, -1)}
+                  title="Naikkan (tampil lebih atas)"
+                  aria-label="Naikkan urutan"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-order"
+                  disabled={index === visibleItems.length - 1}
+                  onClick={() => move(item.id, 1)}
+                  title="Turunkan (tampil lebih bawah)"
+                  aria-label="Turunkan urutan"
+                >
+                  ↓
+                </button>
                 {item.status !== 'approved' && (
                   <button
                     type="button"

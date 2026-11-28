@@ -27,16 +27,28 @@ export function useFanart() {
     if (!supabase) return;
     let active = true;
 
-    supabase
-      .from('fanart')
-      .select('*')
-      .eq('status', 'approved')
-      .order('created_at', { ascending: false })
-      .then(({ data, error }) => {
-        if (!active) return;
-        setItems(error || !data ? [] : data.map(mapRow));
-        setLoading(false);
-      });
+    (async () => {
+      // Urut berdasarkan sort_order (diatur admin). Kalau kolom belum ada,
+      // fallback ke created_at supaya galeri tetap jalan.
+      let { data, error } = await supabase
+        .from('fanart')
+        .select('*')
+        .eq('status', 'approved')
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        ({ data, error } = await supabase
+          .from('fanart')
+          .select('*')
+          .eq('status', 'approved')
+          .order('created_at', { ascending: false }));
+      }
+
+      if (!active) return;
+      setItems(error || !data ? [] : data.map(mapRow));
+      setLoading(false);
+    })();
 
     return () => {
       active = false;

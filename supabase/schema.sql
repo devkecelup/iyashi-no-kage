@@ -179,3 +179,9 @@ create policy "admin read fanart logs" on public.fanart_logs
 alter table public.fanart add column if not exists focus_x real not null default 50;
 alter table public.fanart add column if not exists focus_y real not null default 50;
 alter table public.fanart add column if not exists zoom real not null default 1;
+
+-- ============ URUTAN GALERI ============
+-- sort_order kecil = tampil lebih atas. Diatur lewat tombol ↑/↓ di /admin/fanart.
+-- Semua default 0 → seri dipecah oleh created_at (terbaru di atas) sampai admin mengatur.
+
+alter table public.fanart add column if not exists sort_order int not null default 0;
