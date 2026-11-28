@@ -1,0 +1,5 @@
+project_id = "eivoaphglbskgpxzatkp"
+
+# Pengirim fan art anonim → verifikasi JWT dimatikan (validasi tetap di kode fungsi).
+[functions.upload-fanart]
+verify_jwt = false

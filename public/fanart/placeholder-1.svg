@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" role="img" aria-label="Placeholder fan art">
+  <defs>
+    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#A5C9F0"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#g)"/>
+  <circle cx="200" cy="160" r="48" fill="#7FA8DC" opacity="0.4"/>
+  <path d="M120 320c0-44 36-80 80-80s80 36 80 80" fill="#7FA8DC" opacity="0.4"/>
+  <text x="200" y="370" text-anchor="middle" font-family="Outfit, sans-serif" font-size="16" fill="#6B7280">Fan art placeholder</text>
+</svg>

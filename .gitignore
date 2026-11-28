@@ -1,0 +1,33 @@
+# Dependencies
+node_modules
+
+# Build output
+dist
+dist-ssr
+
+# Environment / secrets — JANGAN pernah di-commit
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Vercel
+.vercel
+
+# Supabase CLI temp
+supabase/.temp
+
+# Agent skills (tooling lokal, bukan bagian situs)
+.agents
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea
