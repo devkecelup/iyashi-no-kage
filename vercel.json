@@ -5,7 +5,13 @@
   "functions": {
     "api/fanart.js": {
       "maxDuration": 30
+    },
+    "api/keepalive.js": {
+      "maxDuration": 10
     }
   },
+  "crons": [
+    { "path": "/api/keepalive", "schedule": "0 0 * * *" }
+  ],
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
 }

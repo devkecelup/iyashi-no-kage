@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase.js';
+import Turnstile from '../../components/Turnstile.jsx';
+
+const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
 export default function AdminLogin() {
   const navigate = useNavigate();
@@ -9,6 +12,9 @@ export default function AdminLogin() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [token, setToken] = useState('');
+  const [resetSignal, setResetSignal] = useState(0);
+  const turnstileRef = useRef(null);
 
   useEffect(() => {
     if (!supabase) return;
@@ -20,15 +26,27 @@ export default function AdminLogin() {
   async function handleSubmit(e) {
     e.preventDefault();
     if (!supabase) return;
+    if (SITE_KEY && !token) {
+      setError('Selesaikan verifikasi keamanan (Turnstile) dulu ya.');
+      return;
+    }
     setBusy(true);
     setError('');
-    const { error: authError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
+    // captchaToken diverifikasi oleh Supabase (aktifkan CAPTCHA Turnstile di
+    // Dashboard → Authentication → Bot & Abuse Protection → CAPTCHA).
+    const { error: authError } = await supabase.auth.signInWithPassword(
+      { email: email.trim(), password },
+      { captchaToken: token || undefined },
+    );
     setBusy(false);
     if (authError) {
-      setError('Email atau password salah.');
+      setError(authError.message?.toLowerCase().includes('captcha')
+        ? 'Verifikasi keamanan gagal. Coba lagi.'
+        : 'Email atau password salah.');
+      if (SITE_KEY) {
+        setToken('');
+        setResetSignal((n) => n + 1);
+      }
       return;
     }
     navigate('/admin/fanart', { replace: true });
@@ -78,7 +96,23 @@ export default function AdminLogin() {
 
               {error && <p className="form-error">{error}</p>}
 
-              <button type="submit" className="submit-btn" disabled={busy}>
+              {SITE_KEY && (
+                <div className="turnstile-field">
+                  <Turnstile
+                    ref={turnstileRef}
+                    siteKey={SITE_KEY}
+                    onVerify={setToken}
+                    resetSignal={resetSignal}
+                    theme="light"
+                  />
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="submit-btn"
+                disabled={busy || (Boolean(SITE_KEY) && !token)}
+              >
                 {busy ? 'Masuk…' : 'Masuk'}
               </button>
             </form>

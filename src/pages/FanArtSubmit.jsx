@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { addSubmission } from '../data/fanartStore.js';
 import { isSupabaseConfigured } from '../lib/supabase.js';
 import { compressImage, blobToDataUrl } from '../lib/image.js';
 import { submitFanart } from '../lib/upload.js';
+import Turnstile from '../components/Turnstile.jsx';
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const ALLOWED = ['image/jpeg', 'image/png', 'image/webp'];
+const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
 export default function FanArtSubmit() {
   const navigate = useNavigate();
@@ -18,6 +20,9 @@ export default function FanArtSubmit() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [token, setToken] = useState('');
+  const [resetSignal, setResetSignal] = useState(0);
+  const turnstileRef = useRef(null);
 
   useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
 
@@ -47,13 +52,17 @@ export default function FanArtSubmit() {
       setError('Judul, nama pengirim, dan gambar wajib diisi.');
       return;
     }
+    if (isSupabaseConfigured && SITE_KEY && !token) {
+      setError('Selesaikan verifikasi keamanan (Turnstile) dulu ya.');
+      return;
+    }
     setBusy(true);
     setError('');
 
     try {
       if (isSupabaseConfigured) {
-        // Server yang validasi + kompres ke WebP.
-        await submitFanart({ title: title.trim(), sender: sender.trim(), file });
+        // Server yang validasi + kompres ke WebP + verifikasi Turnstile.
+        await submitFanart({ title: title.trim(), sender: sender.trim(), file, token });
         setDone(true);
       } else {
         const blob = await compressImage(file);
@@ -70,6 +79,11 @@ export default function FanArtSubmit() {
       }
     } catch (err) {
       setError(err.message || 'Gagal mengirim fan art. Coba lagi.');
+      // Token Turnstile sekali pakai → minta token baru setelah gagal.
+      if (SITE_KEY) {
+        setToken('');
+        setResetSignal((n) => n + 1);
+      }
     } finally {
       setBusy(false);
     }
@@ -161,7 +175,26 @@ export default function FanArtSubmit() {
 
             {error && <p className="form-error">{error}</p>}
 
-            <button type="submit" className="submit-btn" disabled={busy}>
+            {isSupabaseConfigured && SITE_KEY && (
+              <div className="turnstile-field">
+                <Turnstile
+                  ref={turnstileRef}
+                  siteKey={SITE_KEY}
+                  onVerify={setToken}
+                  resetSignal={resetSignal}
+                  theme="light"
+                />
+                <noscript>
+                  <span className="field-label">Aktifkan JavaScript untuk verifikasi keamanan.</span>
+                </noscript>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="submit-btn"
+              disabled={busy || (isSupabaseConfigured && Boolean(SITE_KEY) && !token)}
+            >
               {busy ? 'Mengirim…' : 'Kirim Fan Art'}
             </button>
           </form>

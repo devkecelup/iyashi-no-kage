@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import Intro from './components/Intro.jsx';
@@ -8,11 +8,13 @@ import Home from './pages/Home.jsx';
 import FanArt from './pages/FanArt.jsx';
 import FanArtDetail from './pages/FanArtDetail.jsx';
 import FanArtSubmit from './pages/FanArtSubmit.jsx';
-import AdminLogin from './pages/admin/AdminLogin.jsx';
-import AdminLayout from './pages/admin/AdminLayout.jsx';
-import AdminFanArt from './pages/admin/AdminFanArt.jsx';
-import AdminLinks from './pages/admin/AdminLinks.jsx';
-import AdminProfile from './pages/admin/AdminProfile.jsx';
+
+// Halaman admin jarang dipakai publik → di-lazy-load (chunk terpisah).
+const AdminLogin = lazy(() => import('./pages/admin/AdminLogin.jsx'));
+const AdminLayout = lazy(() => import('./pages/admin/AdminLayout.jsx'));
+const AdminFanArt = lazy(() => import('./pages/admin/AdminFanArt.jsx'));
+const AdminLinks = lazy(() => import('./pages/admin/AdminLinks.jsx'));
+const AdminProfile = lazy(() => import('./pages/admin/AdminProfile.jsx'));
 
 export default function App() {
   const [introDone, setIntroDone] = useState(false);
@@ -24,7 +26,7 @@ export default function App() {
       {!introDone && !isAdmin && <Intro onDone={() => setIntroDone(true)} />}
       <video
         className="bg-video"
-        src="/yasage_finall - Copy.webm"
+        src="/bg-loop.webm"
         autoPlay
         loop
         muted
@@ -71,7 +73,9 @@ export default function App() {
             path="/admin/login"
             element={
               <PageTransition>
-                <AdminLogin />
+                <Suspense fallback={null}>
+                  <AdminLogin />
+                </Suspense>
               </PageTransition>
             }
           />
@@ -79,7 +83,9 @@ export default function App() {
             path="/admin"
             element={
               <ProtectedRoute>
-                <AdminLayout />
+                <Suspense fallback={null}>
+                  <AdminLayout />
+                </Suspense>
               </ProtectedRoute>
             }
           >

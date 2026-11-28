@@ -1593,6 +1593,16 @@ img {
   }
 }
 
+/* Turnstile (anti-bot) */
+.turnstile-field {
+  display: flex;
+  justify-content: center;
+}
+
+.turnstile-widget {
+  margin: 2px auto;
+}
+
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .bg-video {

@@ -18,6 +18,33 @@ const QUALITY = 80;
 const MAX_TITLE = 80;
 const MAX_SENDER = 60;
 
+// Cloudflare Turnstile — diverifikasi di server, jadi token palsu/absent ditolak.
+// Kalau TURNSTILE_SECRET_KEY kosong, verifikasi dilewati (mode dev).
+const TURNSTILE_SECRET = process.env.TURNSTILE_SECRET_KEY;
+
+async function verifyTurnstile(token, ip) {
+  if (!TURNSTILE_SECRET) return { ok: true, skipped: true };
+  if (!token) return { ok: false, reason: 'missing-token' };
+  try {
+    const form = new URLSearchParams();
+    form.append('secret', TURNSTILE_SECRET);
+    form.append('response', token);
+    if (ip && ip !== 'anon') form.append('remoteip', ip);
+    const res = await fetch(
+      'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: form,
+      },
+    );
+    const data = await res.json();
+    return { ok: Boolean(data.success), reason: (data['error-codes'] || []).join(',') };
+  } catch (err) {
+    return { ok: false, reason: `siteverify-error: ${err.message}` };
+  }
+}
+
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -47,7 +74,7 @@ function parseForm(req) {
   return new Promise((resolve, reject) => {
     const bb = Busboy({
       headers: req.headers,
-      limits: { fileSize: MAX_BYTES, files: 1, fields: 4 },
+      limits: { fileSize: MAX_BYTES, files: 1, fields: 6 },
     });
 
     const fields = {};
@@ -148,6 +175,16 @@ export default async function handler(req, res) {
   }
 
   const { fields, uploaded } = parsed;
+
+  // Verifikasi Turnstile dulu (sebelum proses gambar yang mahal).
+  const turnstileToken = String(fields['cf-turnstile-response'] ?? '').trim();
+  const captcha = await verifyTurnstile(turnstileToken, base.ip);
+  if (TURNSTILE_SECRET && !captcha.ok) {
+    await log(admin, 'warn', 'captcha', `Turnstile gagal: ${captcha.reason || 'invalid'}`, base);
+    send(res, 403, { error: 'Verifikasi keamanan gagal. Muat ulang halaman lalu coba lagi.' });
+    return;
+  }
+
   const title = String(fields.title ?? '').trim();
   const sender = String(fields.sender ?? '').trim();
 
