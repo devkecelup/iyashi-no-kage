@@ -8,6 +8,7 @@ import Home from './pages/Home.jsx';
 import FanArt from './pages/FanArt.jsx';
 import FanArtDetail from './pages/FanArtDetail.jsx';
 import FanArtSubmit from './pages/FanArtSubmit.jsx';
+import NotFound from './pages/NotFound.jsx';
 
 // Halaman admin jarang dipakai publik → di-lazy-load (chunk terpisah).
 const AdminLogin = lazy(() => import('./pages/admin/AdminLogin.jsx'));
@@ -93,7 +94,18 @@ export default function App() {
             <Route path="fanart" element={<AdminFanArt />} />
             <Route path="links" element={<AdminLinks />} />
             <Route path="profile" element={<AdminProfile />} />
+            <Route path="*" element={<Navigate to="fanart" replace />} />
           </Route>
+
+          {/* URL yang tidak dikenal (mis. /miaw) → halaman 404 */}
+          <Route
+            path="*"
+            element={
+              <PageTransition>
+                <NotFound />
+              </PageTransition>
+            }
+          />
         </Routes>
       </AnimatePresence>
     </>

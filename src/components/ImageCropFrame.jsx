@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 
@@ -11,9 +11,11 @@ export default function ImageCropFrame({
   shape = 'square',
 }) {
   const drag = useRef(null);
+  const [dragging, setDragging] = useState(false);
 
   function start(e) {
     e.currentTarget.setPointerCapture?.(e.pointerId);
+    setDragging(true);
     drag.current = {
       x: e.clientX,
       y: e.clientY,
@@ -27,19 +29,24 @@ export default function ImageCropFrame({
   function move(e) {
     const d = drag.current;
     if (!d) return;
+    // Dibagi zoom supaya gerakan terasa 1:1 dengan gambar yang sedang tampil.
+    const z = zoom || 1;
     onChange({
-      focusX: Number(clamp(d.fx - ((e.clientX - d.x) / d.w) * 100, 0, 100).toFixed(1)),
-      focusY: Number(clamp(d.fy - ((e.clientY - d.y) / d.h) * 100, 0, 100).toFixed(1)),
+      focusX: Number(clamp(d.fx - ((e.clientX - d.x) / d.w) * (100 / z), 0, 100).toFixed(1)),
+      focusY: Number(clamp(d.fy - ((e.clientY - d.y) / d.h) * (100 / z), 0, 100).toFixed(1)),
     });
   }
 
   function end() {
     drag.current = null;
+    setDragging(false);
   }
 
   return (
     <div
-      className={`admin-crop-frame ${shape === 'wide' ? 'is-wide' : 'is-square'}`}
+      className={`admin-crop-frame ${shape === 'wide' ? 'is-wide' : 'is-square'} ${
+        dragging ? 'is-dragging' : ''
+      }`}
       onPointerDown={start}
       onPointerMove={move}
       onPointerUp={end}
@@ -55,6 +62,9 @@ export default function ImageCropFrame({
           transformOrigin: `${focusX}% ${focusY}%`,
         }}
       />
+      <span className="admin-crop-badge" aria-hidden="true">
+        ✥ Tarik untuk geser
+      </span>
     </div>
   );
 }
